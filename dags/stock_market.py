@@ -2,6 +2,7 @@ from airflow.decorators import dag, task
 from airflow.hooks.base import BaseHook
 from airflow.sensors.base import PokeReturnValue
 from airflow.operators.python import PythonOperator
+from airflow.providers.docker.operators.docker import DockerOperator
 from datetime import datetime
 
 from include.stock_market.tasks import _get_stock_prices, _store_prices
@@ -38,8 +39,33 @@ def stock_market():
         python_callable=_store_prices,
         op_kwargs={'stock_data': '{{ti.xcom_pull(task_ids="get_stock_proces")}}'}
     )
+
+    format_prices = DockerOperator(
+        task_id='format_prices',
+        image='airflow/stock-app',
+        container_name='format_prices',
+        api_version='auto',
+        auto_remove='success',
+        docker_url='tcp://docker-proxy:2375',
+        network_mode='container:spark-master',
+        tty=True,
+        xcom_all=False,
+        mount_tmp_dir=False,
+        environment={  
+            'SPARK_APPLICATION_ARGS':'{{ ti.xcom_pull(task_ids="store_prices") }}'
+        }
+    )
+
+    # get_formated_csv = PythonOperator(
+    #     task_id='get_formated_csv',
+    #     python_callable=_get_formated_csv,
+    #     op_kwargs={
+    #         'path': '{{ti.xcom_pull(task_ids="stora_prices")}}'
+    #         }
+
+    # )
     
-    is_api_available() >> get_stock_prices >> store_prices
+    is_api_available() >> get_stock_prices >> store_prices >> format_prices
 
 
 stock_market()

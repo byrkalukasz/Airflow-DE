@@ -33,3 +33,5 @@ def _store_prices(stock_data):
     )
 
     return f'{objw.bucket_name}/{symbol}'
+
+# def _get_formated_csv(path_to_csv):
